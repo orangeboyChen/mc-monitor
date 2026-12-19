@@ -2,11 +2,10 @@
 
 import { readFileSync, statSync } from 'fs'
 import { isAbsolute, resolve } from 'path'
-import { parsePrometheusText } from '@/app/lib/prom-parser'
 
 export interface MinecraftInfoResponse {
     online: Array<string>
-    state?: string
+    state: 'available' | 'unavailable'
     info: MinecraftInfo
 }
 
@@ -26,7 +25,7 @@ export interface MinecraftInfo {
 
 interface RealtimeStatus {
     online: Array<string>
-    state?: string
+    state: 'available' | 'unavailable'
 }
 
 const REFRESH_INTERVAL_MS = 10 * 1000
@@ -104,64 +103,31 @@ const getStaticInfo = (): MinecraftInfo => {
     }
 }
 
-/**
- * Pull realtime player status from `heathcliff26/minecraft-exporter`.
- *
- * The exporter exposes `minecraft_player_online{name="<player>"} 1` for
- * every player currently online (and 0 when they leave). We treat the
- * presence of any `minecraft_player_online >= 1` as "server reachable".
- */
 const fetchRealtimeStatus = async (): Promise<RealtimeStatus> => {
-    const url = process.env.MC_EXPORTER_URL
-    if (!url) {
-        return { online: [], state: 'unavailable' }
-    }
+    const metricsUrl = process.env.MOD_METRICS_URL
+    const unavailable: RealtimeStatus = { online: [], state: 'unavailable' }
+    if (!metricsUrl) return unavailable
 
-    let text: string
-    const controller = new AbortController()
-    // Hard cap so a slow exporter never blocks SSR. The UI degrades to
-    // 'unavailable' and the client can refresh later.
-    const timer = setTimeout(() => controller.abort(), 200)
     try {
-        const res = await fetch(url, { cache: 'no-store', signal: controller.signal })
-        if (!res.ok) {
-            return { online: [], state: 'unavailable' }
+        const url = new URL('players', metricsUrl)
+        const response = await fetch(url, {
+            cache: 'no-store',
+            signal: AbortSignal.timeout(2000),
+        })
+        if (!response.ok) return unavailable
+
+        const payload = (await response.json()) as { count?: unknown; players?: unknown } | null
+        const players = payload?.players
+        if (
+            !Array.isArray(players) ||
+            !players.every((name): name is string => typeof name === 'string' && name.length > 0) ||
+            payload?.count !== players.length
+        ) {
+            return unavailable
         }
-        text = await res.text()
+        return { online: players, state: 'available' }
     } catch {
-        return { online: [], state: 'unavailable' }
-    } finally {
-        clearTimeout(timer)
-    }
-
-    const families = parsePrometheusText(text)
-
-    const onlineFamily = families.find((f) => f.name === 'minecraft_player_online')
-    const online: Array<string> = []
-    if (onlineFamily) {
-        for (const s of onlineFamily.samples) {
-            const name = s.labels.name ?? s.labels.player ?? s.labels.username
-            if (name && s.value >= 1) {
-                online.push(name)
-            }
-        }
-    }
-
-    // Some exporter versions only expose a count gauge. Synthesize anonymous
-    // entries so the UI can still show "N players online".
-    if (online.length === 0) {
-        const countFamily = families.find(
-            (f) => f.name === 'minecraft_player_online_total' || f.name === 'minecraft_players_online'
-        )
-        if (countFamily && countFamily.samples[0]) {
-            const n = Math.max(0, Math.floor(countFamily.samples[0].value))
-            for (let i = 0; i < n; i += 1) online.push(`player_${i + 1}`)
-        }
-    }
-
-    return {
-        online,
-        state: 'available',
+        return unavailable
     }
 }
 

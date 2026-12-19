@@ -11,7 +11,7 @@ interface Props {
 
 export const ServerStatusCard = ({ data }: Props) => {
     const { t } = useI18n()
-    const offline = data.state === 'unavailable'
+    const unavailable = data.state === 'unavailable'
     const count = data.online.length
 
     return (
@@ -20,20 +20,20 @@ export const ServerStatusCard = ({ data }: Props) => {
                 <div className='flex flex-col'>
                     <p className='text-sm text-default-500'>{t.server.sectionTitle}</p>
                     <p className='text-lg font-semibold'>
-                        {offline ? t.server.offline : t.server.online}
+                        {unavailable ? t.server.unavailable : t.server.online}
                     </p>
                 </div>
                 <Chip
                     size='sm'
-                    color={offline ? 'danger' : count > 0 ? 'success' : 'warning'}
+                    color={unavailable ? 'danger' : count > 0 ? 'success' : 'warning'}
                     variant='soft'
                 >
-                    {offline ? '●' : t.server.playersOnline(count)}
+                    {unavailable ? '●' : t.server.playersOnline(count)}
                 </Chip>
             </Card.Header>
             <Separator />
             <Card.Content className='flex flex-col gap-2'>
-                {offline ? (
+                {unavailable ? (
                     <p className='text-sm text-default-500'>—</p>
                 ) : count === 0 ? (
                     <p className='text-sm text-default-500'>{t.server.nobodyOnline}</p>

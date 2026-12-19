@@ -28,7 +28,7 @@ const MainClientPage = ({ initMinecraftInfo, flags }: Props) => {
     const { t } = useI18n()
     const [data, setData] = useState(initMinecraftInfo)
 
-    const needsLiveData = flags.hasInfoFile || flags.hasExporter
+    const needsLiveData = flags.hasInfoFile || flags.hasMod
 
     useEffect(() => {
         if (!needsLiveData) return
@@ -45,7 +45,7 @@ const MainClientPage = ({ initMinecraftInfo, flags }: Props) => {
         return () => clearInterval(timer)
     }, [needsLiveData])
 
-    const showStatus = flags.hasExporter && data != null
+    const showStatus = flags.hasMod && data != null
     const showInfo = flags.hasInfoFile && data != null
     const row1Count = (showStatus ? 1 : 0) + (showInfo ? 1 : 0)
     const row1Cols =

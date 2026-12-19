@@ -25,7 +25,7 @@ export type Messages = {
     }
     server: {
         sectionTitle: string
-        offline: string
+        unavailable: string
         online: string
         nobodyOnline: string
         playersOnline: (n: number) => string
@@ -90,7 +90,7 @@ const zh: Messages = {
     },
     server: {
         sectionTitle: '服务器状态',
-        offline: '服务器离线',
+        unavailable: '在线状态暂不可用',
         online: '在线玩家',
         nobodyOnline: '当前没有人在线',
         playersOnline: (n) => `共 ${n} 人在线`,
@@ -155,7 +155,7 @@ const en: Messages = {
     },
     server: {
         sectionTitle: 'Server status',
-        offline: 'Server offline',
+        unavailable: 'Player status unavailable',
         online: 'Players online',
         nobodyOnline: 'Nobody is online right now',
         playersOnline: (n) => `${n} player${n === 1 ? '' : 's'} online`,
@@ -220,7 +220,7 @@ const ja: Messages = {
     },
     server: {
         sectionTitle: 'サーバー状態',
-        offline: 'サーバーはオフラインです',
+        unavailable: 'プレイヤーの状態を取得できません',
         online: 'オンラインのプレイヤー',
         nobodyOnline: '現在オンラインのプレイヤーはいません',
         playersOnline: (n) => `${n} 人がオンライン`,

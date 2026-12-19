@@ -10,7 +10,7 @@
 
 | 面板 | 数据来源 |
 |---|---|
-| **服务器状态** — 在线 / 离线 + 当前玩家列表 | `heathcliff26/minecraft-exporter`（`MC_EXPORTER_URL`） |
+| **服务器状态** — 当前在线人数和名单 | Mod 的 `/players` 端点，地址由 `MOD_METRICS_URL` 推导 |
 | **版本信息** — Minecraft 版本、Forge、Mod 整合包下载 | JSON 配置文件（`MC_INFO_FILE`） |
 | **服务器指标（mc-exporter）** — TPS、内存、维度等 | `MC_EXPORTER_URL` |
 | **Mod 指标** — `mc-server-enhanced-mod` 的 `PrometheusMetricsServer` 暴露的所有指标 | `MOD_METRICS_URL` |
@@ -24,7 +24,7 @@
        ──► /api/metrics/mod      ──► MOD_METRICS_URL  (Prometheus 文本)
        ──► /api/metrics/range    ──► PROM_URL/api/v1/query_range (JSON)
        ──► getMinecraftInfo()    ──► 读取 MC_INFO_FILE (JSON)
-                                 └─► 调用 MC_EXPORTER_URL 取在线列表
+                                 └─► 调用同级的 /players 端点 (JSON)
 ```
 
 所有后端接口均为无状态代理，mc-monitor 自身不持久化任何数据。
@@ -86,7 +86,7 @@ pnpm dev                        # http://localhost:3000
 |---|---|---|---|
 | `MC_INFO_FILE` | 是 | `/config/mc-info.json` | 描述版本 / Forge / Mod 整合包的 JSON 文件路径。文件 mtime 改变时自动重新加载，无需重启容器。 |
 | `MC_EXPORTER_URL` | 是 | — | `heathcliff26/minecraft-exporter` 的 `/metrics` 端点完整 URL。 |
-| `MOD_METRICS_URL` | 是 | — | Mod 自身暴露的 `/metrics` 端点完整 URL。 |
+| `MOD_METRICS_URL` | 是 | — | Mod 自身暴露的 `/metrics` 端点完整 URL。在线玩家卡片读取同级的 `/players`，需要安装提供该端点的 Mod 版本。 |
 | `PROM_URL` | 否 | — | Prometheus 实例的 base URL。未设置时历史面板显示「未配置」。 |
 
 ## 技术栈

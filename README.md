@@ -14,7 +14,7 @@ at runtime from the navbar.
 
 | Panel | Source |
 |---|---|
-| **Server status** — online / offline + current player list | `heathcliff26/minecraft-exporter` (`MC_EXPORTER_URL`) |
+| **Server status** — current player count and names | The Mod's `/players` endpoint, derived from `MOD_METRICS_URL` |
 | **Build info** — Minecraft version + Forge build + Mod pack download | JSON config file (`MC_INFO_FILE`) |
 | **Server metrics (mc-exporter)** — TPS, memory, dimensions, etc. | `MC_EXPORTER_URL` |
 | **Mod metrics** — anything exposed by our `mc-server-enhanced-mod`'s `PrometheusMetricsServer` | `MOD_METRICS_URL` |
@@ -28,7 +28,7 @@ Browser ──► /api/metrics/exporter ──► MC_EXPORTER_URL  (Prometheus t
         ──► /api/metrics/mod      ──► MOD_METRICS_URL  (Prometheus text)
         ──► /api/metrics/range    ──► PROM_URL/api/v1/query_range (JSON)
         ──► getMinecraftInfo()    ──► reads MC_INFO_FILE (JSON)
-                                  └─► fetches MC_EXPORTER_URL for online list
+                                  └─► fetches the sibling /players endpoint (JSON)
 ```
 
 All three back-end endpoints are stateless; mc-monitor never persists data of
@@ -92,7 +92,7 @@ pnpm dev                        # http://localhost:3000
 |---|---|---|---|
 | `MC_INFO_FILE` | yes | `/config/mc-info.json` | Path to the JSON file with version / Forge / Mod info. Re-read on file mtime change — no restart needed. |
 | `MC_EXPORTER_URL` | yes | — | Full URL to `heathcliff26/minecraft-exporter`'s `/metrics` endpoint. |
-| `MOD_METRICS_URL` | yes | — | Full URL to the mod's `/metrics` endpoint. |
+| `MOD_METRICS_URL` | yes | — | Full URL to the mod's `/metrics` endpoint. The player card reads the sibling `/players` endpoint and requires a Mod version that provides it. |
 | `PROM_URL` | no | — | Base URL of a Prometheus instance. When unset, the History panel shows a "not configured" message. |
 
 ## Tech stack

@@ -13,7 +13,7 @@ const Home = async () => {
         hasMod: Boolean(process.env.MOD_METRICS_URL),
         hasProm: Boolean(process.env.PROM_URL),
     }
-    const data = flags.hasInfoFile || flags.hasExporter
+    const data = flags.hasInfoFile || flags.hasMod
         ? await getMinecraftInfo()
         : null
     return <MainClientPage initMinecraftInfo={data} flags={flags} />
