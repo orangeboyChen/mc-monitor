@@ -64,9 +64,8 @@ ENV HOSTNAME=0.0.0.0
 # -----------------------------------------------------------------------------
 # Runtime configuration (override with `-e` / docker-compose / k8s env)
 # -----------------------------------------------------------------------------
-# REQUIRED — mount a JSON config that describes Minecraft / Forge / Mod info.
-#   docker run -v ./mc-info.json:/config/mc-info.json:ro ...
-ENV MC_INFO_FILE=/config/mc-info.json
+# OPTIONAL — public GitHub repository that publishes the client modpack.
+# ENV MC_MODPACK_REPOSITORY=orangeboyChen/homelab-minecraft-modpack
 
 # REQUIRED — `heathcliff26/minecraft-exporter` /metrics endpoint.
 # ENV MC_EXPORTER_URL=http://minecraft-exporter:9150/metrics

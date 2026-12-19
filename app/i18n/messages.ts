@@ -33,6 +33,9 @@ export type Messages = {
     info: {
         sectionTitle: string
         version: string
+        releaseUnavailable: string
+        clientMods: string
+        serverMods: string
         forge: string
         forgeDownload: string
         mod: string
@@ -98,8 +101,11 @@ const zh: Messages = {
     info: {
         sectionTitle: '版本信息',
         version: 'Minecraft 版本',
-        forge: 'Forge',
-        forgeDownload: '下载 Forge',
+        releaseUnavailable: '整合包发布信息暂不可用',
+        clientMods: '客户端 Mod',
+        serverMods: '服务端 Mod',
+        forge: 'NeoForge',
+        forgeDownload: '下载 NeoForge',
         mod: 'Mod 整合包',
         modDownload: '下载整合包',
         modUpdatedAt: (date) => `更新于 ${date}`,
@@ -163,8 +169,11 @@ const en: Messages = {
     info: {
         sectionTitle: 'Build info',
         version: 'Minecraft version',
-        forge: 'Forge',
-        forgeDownload: 'Download Forge',
+        releaseUnavailable: 'Modpack release information is unavailable',
+        clientMods: 'Client mods',
+        serverMods: 'Server mods',
+        forge: 'NeoForge',
+        forgeDownload: 'Download NeoForge',
         mod: 'Modpack',
         modDownload: 'Download modpack',
         modUpdatedAt: (date) => `Updated on ${date}`,
@@ -228,8 +237,11 @@ const ja: Messages = {
     info: {
         sectionTitle: 'バージョン情報',
         version: 'Minecraft バージョン',
-        forge: 'Forge',
-        forgeDownload: 'Forge をダウンロード',
+        releaseUnavailable: 'Modpack のリリース情報を取得できません',
+        clientMods: 'クライアント Mod',
+        serverMods: 'サーバー Mod',
+        forge: 'NeoForge',
+        forgeDownload: 'NeoForge をダウンロード',
         mod: 'Mod パック',
         modDownload: 'Mod パックをダウンロード',
         modUpdatedAt: (date) => `更新日: ${date}`,

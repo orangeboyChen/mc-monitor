@@ -11,14 +11,13 @@ import { StoragePanel } from '@/components/dashboard/storage-panel'
 import { HistoryPanel } from '@/components/dashboard/history-panel'
 
 export interface DashboardFlags {
-    hasInfoFile: boolean
     hasExporter: boolean
     hasMod: boolean
     hasProm: boolean
 }
 
 interface Props {
-    initMinecraftInfo: MinecraftInfoResponse | null
+    initMinecraftInfo: MinecraftInfoResponse
     flags: DashboardFlags
 }
 
@@ -28,10 +27,7 @@ const MainClientPage = ({ initMinecraftInfo, flags }: Props) => {
     const { t } = useI18n()
     const [data, setData] = useState(initMinecraftInfo)
 
-    const needsLiveData = flags.hasInfoFile || flags.hasMod
-
     useEffect(() => {
-        if (!needsLiveData) return
         const timer = setInterval(async () => {
             try {
                 const next = await getMinecraftInfo()
@@ -43,13 +39,7 @@ const MainClientPage = ({ initMinecraftInfo, flags }: Props) => {
             }
         }, 10_000)
         return () => clearInterval(timer)
-    }, [needsLiveData])
-
-    const showStatus = flags.hasMod && data != null
-    const showInfo = flags.hasInfoFile && data != null
-    const row1Count = (showStatus ? 1 : 0) + (showInfo ? 1 : 0)
-    const row1Cols =
-        row1Count >= 2 ? 'md:grid-cols-2' : 'md:grid-cols-1'
+    }, [])
 
     const showExporterMetrics = flags.hasExporter
     const showModMetrics = flags.hasMod
@@ -62,12 +52,10 @@ const MainClientPage = ({ initMinecraftInfo, flags }: Props) => {
 
     return (
         <div className='flex flex-col gap-4 pb-10'>
-            {row1Count > 0 && (
-                <div className={`grid grid-cols-1 ${row1Cols} gap-4`}>
-                    {showStatus && <ServerStatusCard data={data!} />}
-                    {showInfo && <InfoCard info={data!.info} />}
-                </div>
-            )}
+            <div className={`grid grid-cols-1 gap-4 ${flags.hasMod ? 'md:grid-cols-2' : ''}`}>
+                {flags.hasMod && <ServerStatusCard data={data} />}
+                <InfoCard info={data.info} />
+            </div>
 
             {row2Count > 0 && (
                 <div className={`grid grid-cols-1 ${row2Cols} gap-4`}>

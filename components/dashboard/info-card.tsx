@@ -3,15 +3,25 @@
 import React from 'react'
 import { Card, Link, Separator } from '@heroui/react'
 import { useI18n } from '@/app/state/hooks'
-import type { MinecraftInfo } from '@/app/action'
+import type { MinecraftInfo } from '@/app/lib/modpack-release'
 
 interface Props {
-    info: MinecraftInfo
+    info: MinecraftInfo | null
 }
 
 export const InfoCard = ({ info }: Props) => {
     const { t } = useI18n()
 
+    if (!info) {
+        return (
+            <Card className='h-full'>
+                <Card.Header>{t.info.sectionTitle}</Card.Header>
+                <Card.Content>{t.info.releaseUnavailable}</Card.Content>
+            </Card>
+        )
+    }
+
+    const packages = info.mod.packages
     return (
         <Card className='h-full'>
             <Card.Header className='flex flex-col items-start gap-1'>
@@ -57,17 +67,32 @@ export const InfoCard = ({ info }: Props) => {
                         href={info.mod.downloadUrl}
                         className='text-sm max-w-full break-words'
                     >
-                        <span className='text-right'>
-                            <span className='block'>{t.info.modDownload}</span>
-                            {info.mod.downloadTip ? (
-                                <span className='block text-[10px] text-default-400'>
-                                    {info.mod.downloadTip}
-                                </span>
-                            ) : null}
-                        </span>
+                        {t.info.modDownload}
                         <Link.Icon />
                     </Link>
                 </div>
+                {packages &&
+                    (['client', 'server'] as const).map((target) => (
+                        <details key={target} className='text-sm'>
+                            <summary className='cursor-pointer'>
+                                {target === 'client' ? t.info.clientMods : t.info.serverMods} (
+                                {packages[target].length})
+                            </summary>
+                            <ul className='mt-2 space-y-1 pl-4'>
+                                {packages[target].map((mod) => (
+                                    <li
+                                        key={mod.id}
+                                        className='flex flex-wrap justify-between gap-x-3'
+                                    >
+                                        <span>{mod.name}</span>
+                                        <span className='break-all font-mono text-xs text-default-500'>
+                                            {mod.version ?? mod.fileName}
+                                        </span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </details>
+                    ))}
             </Card.Content>
         </Card>
     )
