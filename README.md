@@ -107,3 +107,15 @@ components/
   dashboard/                                  # status / info / metrics / storage / history
   navbar.tsx, theme-switch.tsx, language-switch.tsx
 ```
+
+## Publish an image
+
+Open **Actions → Release mc-monitor → Run workflow** and select `main`.
+Enter an exact version such as `v0.0.4`, or leave the version blank and
+select `patch` (default), `minor`, or `major` to increment the latest stable
+tag. The exact version takes priority and must be newer than the latest stable
+tag.
+
+The workflow builds and verifies the multi-architecture GHCR image under the
+version and `latest` tags, then creates the Git tag and GitHub Release for the
+commit used to build the image.

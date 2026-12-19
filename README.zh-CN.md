@@ -100,3 +100,13 @@ components/
   dashboard/                                  # status / info / metrics / storage / history
   navbar.tsx, theme-switch.tsx, language-switch.tsx
 ```
+
+## 发布镜像
+
+打开 **Actions → Release mc-monitor → Run workflow**，选择 `main`。
+可以填写 `v0.0.4` 这样的明确版本，也可以留空，选择 `patch`（默认）、
+`minor` 或 `major`，按现有最高稳定标签递增。填写明确版本时，它优先，
+且必须高于现有最高稳定标签。
+
+流程先构建并验证 GHCR 上带版本号和 `latest` 标签的多架构镜像，再为构建所用
+提交创建 Git 标签和 GitHub Release。

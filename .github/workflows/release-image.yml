@@ -1,30 +1,77 @@
-name: reBuild and Publish Release Image
+name: Release mc-monitor
+run-name: Publish mc-monitor (${{ inputs.version || inputs.bump }})
 
 on:
-  push:
-    tags:
-      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Optional exact version with v, for example v0.0.4. Overrides bump.'
+        required: false
+        type: string
+      bump:
+        description: 'Increment the latest stable tag when version is empty'
+        required: true
+        type: choice
+        default: patch
+        options: [patch, minor, major]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mc-monitor-release
+  cancel-in-progress: false
 
 env:
   REGISTRY: ghcr.io
 
 jobs:
   validate:
+    name: Select release version
     runs-on: ubuntu-latest
     outputs:
+      tag: ${{ steps.version.outputs.tag }}
       version: ${{ steps.version.outputs.version }}
       image_name: ${{ steps.image.outputs.name }}
     steps:
-      - name: Validate release tag (vX.Y.Z)
+      - name: Require the main branch
+        run: test "$GITHUB_REF" = refs/heads/main
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Resolve the GitHub tag and image version
         id: version
+        env:
+          MANUAL_VERSION: ${{ inputs.version }}
+          BUMP: ${{ inputs.bump }}
+        shell: python
         run: |
-          TAG="${GITHUB_REF_NAME}"
-          echo "Release tag: $TAG"
-          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "Tag '$TAG' does not match vX.Y.Z, skipping."
-            exit 1
-          fi
-          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+          import os
+          import re
+          import subprocess
+
+          stable = re.compile(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
+          tags = subprocess.check_output(["git", "tag", "--list", "v*"], text=True).splitlines()
+          versions = [tuple(map(int, m.groups())) for tag in tags if (m := stable.fullmatch(tag))]
+          latest = max(versions, default=(0, 0, 0))
+          manual = os.environ["MANUAL_VERSION"]
+          if manual:
+              match = stable.fullmatch(manual)
+              if not match:
+                  raise SystemExit("Use vX.Y.Z, for example v0.0.4")
+              selected = tuple(map(int, match.groups()))
+              if versions and selected <= latest:
+                  raise SystemExit("Version must exceed v" + ".".join(map(str, latest)))
+          else:
+              index = ("major", "minor", "patch").index(os.environ["BUMP"])
+              selected = latest[:index] + (latest[index] + 1,) + (0,) * (2 - index)
+
+          version = ".".join(map(str, selected))
+          print(f"Publishing v{version} from {os.environ['GITHUB_SHA']}")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print(f"tag=v{version}", file=output)
+              print(f"version={version}", file=output)
 
       - name: Compute lowercase image name
         id: image
@@ -133,25 +180,19 @@ jobs:
           docker buildx imagetools inspect ${{ env.REGISTRY }}/${{ needs.validate.outputs.image_name }}:${{ needs.validate.outputs.version }}
 
   release:
-    # Only publish the GitHub Release once the image has been built and pushed,
-    # so a release never points at an image that failed to build.
+    name: Publish ${{ needs.validate.outputs.tag }}
     needs: [validate, merge]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          # Full history so auto-generated notes can diff against the previous tag.
-          fetch-depth: 0
-
       - name: Create release with auto-generated notes
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.validate.outputs.tag }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" \
-            --repo "${GITHUB_REPOSITORY}" \
-            --title "${GITHUB_REF_NAME}" \
-            --generate-notes \
-            --verify-tag
+          gh release create "$TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "$TAG" \
+            --generate-notes
