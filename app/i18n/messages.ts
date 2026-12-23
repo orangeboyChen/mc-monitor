@@ -71,6 +71,8 @@ export type Messages = {
     }
     activity: {
         title: string
+        zoomIn: string
+        zoomOut: string
         sampling: string
         empty: string
     }
@@ -146,6 +148,8 @@ const zh: Messages = {
     },
     activity: {
         title: '玩家在线时段',
+        zoomIn: '放大时间轴',
+        zoomOut: '缩小时间轴',
         sampling: '默认显示 15 分钟。拖动平移，滚轮缩放，点色条查看时间。浅蓝区域表示多人同时在线。',
         empty: '最近七天没有采样到玩家在线',
     },
@@ -221,6 +225,8 @@ const en: Messages = {
     },
     activity: {
         title: 'Player activity',
+        zoomIn: 'Zoom in on timeline',
+        zoomOut: 'Zoom out on timeline',
         sampling: 'Starts at 15 minutes. Drag to pan, scroll to zoom, and select a bar for its time. Blue marks overlapping sessions.',
         empty: 'No player activity was observed in the last seven days.',
     },
@@ -296,6 +302,8 @@ const ja: Messages = {
     },
     activity: {
         title: 'プレイヤーのオンライン時間',
+        zoomIn: '時間軸を拡大',
+        zoomOut: '時間軸を縮小',
         sampling: '初期表示は 15 分間です。ドラッグで移動、スクロールで拡大・縮小し、バーを選ぶと時刻を確認できます。青は同時にオンラインだった区間です。',
         empty: '直近 7 日間にオンラインのプレイヤーは観測されませんでした。',
     },

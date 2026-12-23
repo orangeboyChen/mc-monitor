@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useSyncExternalStore, type RefObject } from 'react'
 import { init, use as registerCharts, type EChartsType } from 'echarts/core'
 import { SVGRenderer } from 'echarts/renderers'
 import type { EChartsOption } from 'echarts'
@@ -10,15 +10,20 @@ registerCharts([SVGRenderer])
 
 export const EChart = ({
     label,
+    description,
     height,
     option,
+    instanceRef,
 }: {
     label: string
+    description?: string
     height: number
     option: EChartsOption
+    instanceRef?: RefObject<EChartsType | null>
 }) => {
     const element = useRef<HTMLDivElement>(null)
-    const chart = useRef<EChartsType | null>(null)
+    const defaultRef = useRef<EChartsType | null>(null)
+    const chart = instanceRef ?? defaultRef
 
     useEffect(() => {
         const container = element.current
@@ -32,16 +37,25 @@ export const EChart = ({
             instance.dispose()
             chart.current = null
         }
-    }, [])
+    }, [chart])
 
     useEffect(() => {
         chart.current?.setOption(option, { notMerge: true })
-    }, [option])
+    }, [chart, option])
 
-    return <div ref={element} role='img' aria-label={label} className='w-full' style={{ height }} />
+    return (
+        <div
+            ref={element}
+            role='img'
+            aria-label={label}
+            aria-description={description}
+            className='w-full'
+            style={{ height }}
+        />
+    )
 }
 
-const chartPalette = {
+export const chartPalette = {
     light: {
         stock: '#925018',
         activity: '#267359',

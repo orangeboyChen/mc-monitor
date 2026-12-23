@@ -39,7 +39,6 @@ export const PlayerActivityPanel = () => {
                     <h2 id='player-activity-title' className='text-base font-semibold'>
                         {t.activity.title}
                     </h2>
-                    <p className='text-xs text-default-500'>{t.history.range7d}</p>
                 </div>
                 <Button
                     size='sm'
@@ -63,10 +62,7 @@ export const PlayerActivityPanel = () => {
                 ) : data.players.length === 0 ? (
                     <p className='text-sm text-default-500'>{t.activity.empty}</p>
                 ) : (
-                    <div className='min-w-0'>
-                        <p className='mb-2 text-xs text-default-500'>{t.activity.sampling}</p>
-                        <PlayerActivityChart activity={data} />
-                    </div>
+                    <PlayerActivityChart activity={data} />
                 )}
             </Card.Content>
         </Card>

@@ -35,6 +35,7 @@ mc-monitor caches recent metrics in memory. Prometheus stores the history.
 Without `PROM_URL`, the live inventory remains available. Stock history gaps
 indicate missing samples. Player activity shows observed one-minute intervals.
 Scroll to zoom, drag to move along the timeline, or select a bar to see its date and time.
+The overview shows when players were online. On a phone, drag to move and use the zoom buttons.
 
 ## Quick start
 
