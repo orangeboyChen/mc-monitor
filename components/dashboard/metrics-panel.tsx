@@ -2,22 +2,16 @@
 
 import React, { useMemo } from 'react'
 import { Button, Card, Chip, Separator } from '@heroui/react'
-import { useMetrics } from '@/app/lib/use-metrics'
+import { STORAGE_METRIC } from '@/app/lib/inventory'
+import type { UseMetricsResult } from '@/app/lib/use-metrics'
 import { useI18n } from '@/app/state/hooks'
 import { BarList, BarDatum } from '@/components/charts/bar-list'
 import type { MetricFamily, Sample } from '@/app/lib/prom-parser'
-import type { MetricsResult } from '@/app/actions/metrics'
 
 interface Props {
     /** Title for the panel header. */
     title: string
-    /** Server action returning the metrics snapshot. */
-    action: () => Promise<MetricsResult>
-    /**
-     * Optional filter — only metric names matching this predicate are shown.
-     * Useful for hiding histogram buckets and noisy go runtime metrics.
-     */
-    metricFilter?: (name: string) => boolean
+    metrics: UseMetricsResult
 }
 
 /** How many bars to show per metric before truncating. */
@@ -102,21 +96,21 @@ const defaultFilter = (name: string): boolean => {
     if (name.startsWith('go_')) return false
     if (name.startsWith('process_')) return false
     if (name.startsWith('promhttp_')) return false
-    return true
+    return name !== STORAGE_METRIC
 }
 
-export const MetricsPanel = ({ title, action, metricFilter = defaultFilter }: Props) => {
+export const MetricsPanel = ({ title, metrics }: Props) => {
     const { t } = useI18n()
-    const { families, error, loading, fetchedAt, reload } = useMetrics(action)
+    const { families, error, loading, fetchedAt, reload } = metrics
 
     const filtered = useMemo(() => {
         if (!families) return []
         return families
-            .filter((f) => metricFilter(f.name))
+            .filter((f) => defaultFilter(f.name))
             .filter((f) => f.samples.length > 0)
             .sort((a, b) => a.name.localeCompare(b.name))
             .map(summarizeFamily)
-    }, [families, metricFilter])
+    }, [families])
 
     return (
         <Card className='h-full'>
@@ -140,11 +134,12 @@ export const MetricsPanel = ({ title, action, metricFilter = defaultFilter }: Pr
             </Card.Header>
             <Separator />
             <Card.Content className='flex flex-col gap-5 max-h-[480px] overflow-auto'>
-                {error ? (
+                {error && (
                     <p className='text-danger text-sm'>
-                        {t.metrics.errorLoading}: {error}
+                        {families ? t.metrics.stale : t.metrics.errorLoading} ({error})
                     </p>
-                ) : filtered.length === 0 && !loading ? (
+                )}
+                {filtered.length === 0 && !loading && !error ? (
                     <p className='text-default-500 text-sm'>{t.metrics.empty}</p>
                 ) : (
                     filtered.map((f) => (

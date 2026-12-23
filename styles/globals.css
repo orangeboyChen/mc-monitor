@@ -45,6 +45,8 @@
 
 /* Disable text-size auto-adjustment on mobile rotation. */
 html {
+    color-scheme: light dark;
+    background-color: var(--background);
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
 }

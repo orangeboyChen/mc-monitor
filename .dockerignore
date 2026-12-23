@@ -11,7 +11,7 @@ build
 .gitignore
 
 # Local env / editor
-.env*.local
+.env*
 .vscode
 .idea
 .DS_Store

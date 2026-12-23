@@ -1,7 +1,6 @@
 'use client'
 
 import NextLink from 'next/link'
-import { ThemeSwitch } from '@/components/theme-switch'
 import { LanguageSwitch } from '@/components/language-switch'
 import { useI18n } from '@/app/state/hooks'
 
@@ -17,10 +16,7 @@ export const Navbar = () => {
 					</span>
 				</NextLink>
 
-				<div className='flex items-center gap-0 sm:gap-2 shrink-0'>
-					<LanguageSwitch />
-					<ThemeSwitch />
-				</div>
+				<LanguageSwitch />
 			</nav>
 		</header>
 	)

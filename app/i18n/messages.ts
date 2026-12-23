@@ -18,8 +18,6 @@ export const LOCALE_LABEL: Record<Locale, string> = {
 export type Messages = {
     nav: {
         title: string
-        themeLight: string
-        themeDark: string
         language: string
         languageAuto: string
     }
@@ -48,6 +46,7 @@ export type Messages = {
         loading: string
         empty: string
         errorLoading: string
+        stale: string
         retry: string
         gauge: string
         counter: string
@@ -62,13 +61,21 @@ export type Messages = {
         amount: string
         network: string
         noData: string
+        noMatches: string
+        allNetworks: string
+        allItems: string
+        closeTrend: string
+        change24h: string
+        trendLabel: (item: string) => string
         totalItems: (n: number) => string
     }
-    history: {
+    activity: {
         title: string
-        subtitle: string
+        sampling: string
+        empty: string
+    }
+    history: {
         range1h: string
-        range6h: string
         range24h: string
         range7d: string
         notConfigured: string
@@ -86,8 +93,6 @@ export type Messages = {
 const zh: Messages = {
     nav: {
         title: 'Minecraft 监控',
-        themeLight: '浅色',
-        themeDark: '深色',
         language: '语言',
         languageAuto: '自动',
     },
@@ -116,6 +121,7 @@ const zh: Messages = {
         loading: '加载中…',
         empty: '没有可用指标',
         errorLoading: '加载指标失败',
+        stale: '刷新失败，正在显示上次的库存和指标',
         retry: '重试',
         gauge: '瞬时值',
         counter: '累计值',
@@ -130,13 +136,21 @@ const zh: Messages = {
         amount: '数量',
         network: '网络',
         noData: '没有库存数据',
+        noMatches: '没有找到匹配的物品',
+        allNetworks: '全部网络',
+        allItems: '物品清单',
+        closeTrend: '关闭趋势',
+        change24h: '24 小时净变化',
+        trendLabel: (item) => `${item} 库存趋势`,
         totalItems: (n) => `共 ${n} 个物品种类`,
     },
+    activity: {
+        title: '玩家在线时段',
+        sampling: '默认显示 15 分钟。拖动平移，滚轮缩放，点色条查看时间。浅蓝区域表示多人同时在线。',
+        empty: '最近七天没有采样到玩家在线',
+    },
     history: {
-        title: '历史趋势',
-        subtitle: '来自 Prometheus 的时间序列',
         range1h: '近 1 小时',
-        range6h: '近 6 小时',
         range24h: '近 24 小时',
         range7d: '近 7 天',
         notConfigured: '未配置 Prometheus（设置 PROM_URL 后可用）',
@@ -154,8 +168,6 @@ const zh: Messages = {
 const en: Messages = {
     nav: {
         title: 'Minecraft Monitor',
-        themeLight: 'Light',
-        themeDark: 'Dark',
         language: 'Language',
         languageAuto: 'Auto',
     },
@@ -184,6 +196,7 @@ const en: Messages = {
         loading: 'Loading…',
         empty: 'No metrics available',
         errorLoading: 'Failed to load metrics',
+        stale: 'Refresh failed. Showing the last available data.',
         retry: 'Retry',
         gauge: 'gauge',
         counter: 'counter',
@@ -198,13 +211,21 @@ const en: Messages = {
         amount: 'Amount',
         network: 'Network',
         noData: 'No storage data',
+        noMatches: 'No matching items',
+        allNetworks: 'All networks',
+        allItems: 'Item list',
+        closeTrend: 'Close trend',
+        change24h: '24 h net change',
+        trendLabel: (item) => `${item} stock history`,
         totalItems: (n) => `${n} distinct item${n === 1 ? '' : 's'}`,
     },
+    activity: {
+        title: 'Player activity',
+        sampling: 'Starts at 15 minutes. Drag to pan, scroll to zoom, and select a bar for its time. Blue marks overlapping sessions.',
+        empty: 'No player activity was observed in the last seven days.',
+    },
     history: {
-        title: 'Historical trends',
-        subtitle: 'Time series from Prometheus',
         range1h: 'Last 1 h',
-        range6h: 'Last 6 h',
         range24h: 'Last 24 h',
         range7d: 'Last 7 d',
         notConfigured: 'Prometheus not configured (set PROM_URL to enable)',
@@ -222,8 +243,6 @@ const en: Messages = {
 const ja: Messages = {
     nav: {
         title: 'Minecraft モニター',
-        themeLight: 'ライト',
-        themeDark: 'ダーク',
         language: '言語',
         languageAuto: '自動',
     },
@@ -252,6 +271,7 @@ const ja: Messages = {
         loading: '読み込み中…',
         empty: '利用可能なメトリクスがありません',
         errorLoading: 'メトリクスの読み込みに失敗しました',
+        stale: '更新に失敗しました。最後に取得したデータを表示しています。',
         retry: '再試行',
         gauge: 'ゲージ',
         counter: 'カウンター',
@@ -266,13 +286,21 @@ const ja: Messages = {
         amount: '数量',
         network: 'ネットワーク',
         noData: '在庫データがありません',
+        noMatches: '該当するアイテムはありません',
+        allNetworks: 'すべてのネットワーク',
+        allItems: 'アイテム一覧',
+        closeTrend: '推移を閉じる',
+        change24h: '24 時間の増減',
+        trendLabel: (item) => `${item} の在庫推移`,
         totalItems: (n) => `${n} 種類のアイテム`,
     },
+    activity: {
+        title: 'プレイヤーのオンライン時間',
+        sampling: '初期表示は 15 分間です。ドラッグで移動、スクロールで拡大・縮小し、バーを選ぶと時刻を確認できます。青は同時にオンラインだった区間です。',
+        empty: '直近 7 日間にオンラインのプレイヤーは観測されませんでした。',
+    },
     history: {
-        title: '履歴トレンド',
-        subtitle: 'Prometheus の時系列データ',
         range1h: '直近 1 時間',
-        range6h: '直近 6 時間',
         range24h: '直近 24 時間',
         range7d: '直近 7 日',
         notConfigured: 'Prometheus が未設定です（PROM_URL を設定してください）',

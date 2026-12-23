@@ -6,9 +6,8 @@
 > server and is not intended to be installed by external users.
 
 A small Next.js dashboard that pulls live data from a Minecraft server and
-renders it as a single-page status board. It supports light/dark themes,
-responsive layouts and three locales (中文 / English / 日本語) — switchable
-at runtime from the navbar.
+renders it as a single-page status board. It follows the system color scheme
+and supports three languages (中文 / English / 日本語) from the navbar.
 
 ## What it shows
 
@@ -18,21 +17,24 @@ at runtime from the navbar.
 | **Installation** — Minecraft version, NeoForge installer, and client pack | Latest GitHub release and its `modpack-manifest.json` |
 | **Server metrics (mc-exporter)** — TPS, memory, dimensions, etc. | `MC_EXPORTER_URL` |
 | **Mod metrics** — metrics exposed by `mc-server-enhanced-mod` | `MOD_METRICS_URL` |
-| **Logistics network storage** — searchable item table + Top-20 bar chart | `MOD_METRICS_URL` |
-| **Historical trends** — line chart of `query_range` results | `PROM_URL` (optional) |
+| **Logistics network storage** — network filter, inventory ranking, and searchable item table | `MOD_METRICS_URL` |
+| **Item stock history** — select an item to see its trend and 24-hour net change | `PROM_URL` (optional) |
+| **Player activity** — seven-day timeline with a 15-minute initial view and overlapping sessions highlighted | `PROM_URL` (optional) |
 
 ## Architecture
 
 ```
-Browser ──► /api/metrics/exporter ──► MC_EXPORTER_URL  (Prometheus text)
-        ──► /api/metrics/mod      ──► MOD_METRICS_URL  (Prometheus text)
-        ──► /api/metrics/range    ──► PROM_URL/api/v1/query_range (JSON)
+Browser ──► fetchExporterMetrics()  ──► MC_EXPORTER_URL (Prometheus text)
+        ──► fetchModMetrics()       ──► MOD_METRICS_URL (Prometheus text)
+        ──► history server actions ──► PROM_URL/api/v1/query_range (JSON)
         ──► getMinecraftInfo()    ──► reads the latest GitHub release and manifest
                                   └─► fetches the sibling /players endpoint (JSON)
 ```
 
-All three back-end endpoints are stateless; mc-monitor never persists data of
-its own.
+mc-monitor caches recent metrics in memory. Prometheus stores the history.
+Without `PROM_URL`, the live inventory remains available. Stock history gaps
+indicate missing samples. Player activity shows observed one-minute intervals.
+Scroll to zoom, drag to move along the timeline, or select a bar to see its date and time.
 
 ## Quick start
 
@@ -70,9 +72,9 @@ services:
 ### 2. Local development
 
 ```bash
-pnpm install
+bun install --frozen-lockfile
 cp .env.example .env.local      # then edit
-pnpm dev                        # http://localhost:3000
+bun run dev                    # http://localhost:3000
 ```
 
 ## Environment variables
@@ -82,30 +84,30 @@ pnpm dev                        # http://localhost:3000
 | `MC_MODPACK_REPOSITORY` | no | `orangeboyChen/homelab-minecraft-modpack` | Public GitHub repository containing the release manifest and client ZIP. |
 | `MC_EXPORTER_URL` | yes | — | Full URL to `heathcliff26/minecraft-exporter`'s `/metrics` endpoint. |
 | `MOD_METRICS_URL` | yes | — | Full URL to the mod's `/metrics` endpoint. The player card reads the sibling `/players` endpoint and requires a Mod version that provides it. |
-| `PROM_URL` | no | — | Base URL of a Prometheus instance. When unset, the History panel shows a "not configured" message. |
+| `PROM_URL` | no | — | Base URL of a Prometheus instance for item history and player activity. |
 
 ## Tech stack
 
-- Next.js 14 (`output: 'standalone'`)
-- NextUI v2 + Tailwind CSS (responsive, dark-mode via `class` strategy)
+- Bun for package management, builds, and the production server
+- Next.js 16 (`output: 'standalone'`)
+- HeroUI v3 + Tailwind CSS (responsive layouts and light/dark themes)
 - Lightweight in-repo i18n (zh / en / ja, no extra runtime dependencies)
-- Custom Prometheus text-format parser + raw-SVG charts (no `recharts`)
-- ESLint with strict house style: single quotes, no semicolons,
-  `const fn = () => {}` only — see [`.eslintrc.cjs`](./.eslintrc.cjs).
+- Custom Prometheus text-format parser and Apache ECharts inventory charts
+- ESLint configuration in [`eslint.config.ts`](./eslint.config.ts)
 
 ## Project layout
 
 ```
 app/
-  api/metrics/{exporter,mod,range}/route.ts   # back-end proxies
+  actions/metrics.ts                         # metrics and history server actions
   i18n/                                       # message catalog + provider
   lib/                                        # prom-parser + hooks
   action.tsx                                  # server-side data aggregation
   main-client-page.tsx                        # dashboard composition
 components/
-  charts/                                     # bar-list, line-chart
+  charts/                                     # metric bars and inventory charts
   dashboard/                                  # status / info / metrics / storage / history
-  navbar.tsx, theme-switch.tsx, language-switch.tsx
+  navbar.tsx, language-switch.tsx
 ```
 
 ## Publish an image

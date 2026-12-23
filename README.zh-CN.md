@@ -4,7 +4,7 @@
 
 > ⚠️ **仅供内部使用。** 本项目是为我们自己的 Minecraft 服务器搭建的内部监控面板，不面向外部用户分发。
 
-一个基于 Next.js 的小型仪表盘，从 Minecraft 服务器拉取实时数据并以单页方式展示。支持浅色 / 深色主题、响应式布局，以及 3 种语言（中文 / English / 日本語），可在导航栏中实时切换。
+一个基于 Next.js 的小型仪表盘，从 Minecraft 服务器拉取实时数据并以单页方式展示。浅色和深色主题跟随系统，语言可在导航栏选择中文、English 或日本語。
 
 ## 展示的内容
 
@@ -14,20 +14,23 @@
 | **安装** — Minecraft 版本、NeoForge 安装器和客户端整合包 | 最新 GitHub Release 和它的 `modpack-manifest.json` |
 | **服务器指标（mc-exporter）** — TPS、内存、维度等 | `MC_EXPORTER_URL` |
 | **Mod 指标** — `mc-server-enhanced-mod` 暴露的指标 | `MOD_METRICS_URL` |
-| **物流网络库存** — 可搜索物品表 + Top 20 柱状图 | `MOD_METRICS_URL` |
-| **历史趋势** — `query_range` 折线图 | `PROM_URL`（可选） |
+| **物流网络库存** — 网络筛选、库存排行和可搜索物品表 | `MOD_METRICS_URL` |
+| **单品库存趋势** — 选择物品查看库存变化和 24 小时净变化 | `PROM_URL`（可选） |
+| **玩家在线时段** — 近七天甘特图，默认显示 15 分钟，高亮多人在线的重叠区间 | `PROM_URL`（可选） |
 
 ## 架构
 
 ```
-浏览器 ──► /api/metrics/exporter ──► MC_EXPORTER_URL  (Prometheus 文本)
-       ──► /api/metrics/mod      ──► MOD_METRICS_URL  (Prometheus 文本)
-       ──► /api/metrics/range    ──► PROM_URL/api/v1/query_range (JSON)
+浏览器 ──► fetchExporterMetrics() ──► MC_EXPORTER_URL（Prometheus 文本）
+       ──► fetchModMetrics()      ──► MOD_METRICS_URL（Prometheus 文本）
+       ──► 历史查询 Server Actions ──► PROM_URL/api/v1/query_range（JSON）
        ──► getMinecraftInfo()    ──► 读取最新 GitHub Release 和元数据
                                  └─► 调用同级的 /players 端点 (JSON)
 ```
 
-所有后端接口均为无状态代理，mc-monitor 自身不持久化任何数据。
+mc-monitor 在内存中缓存最新指标，历史数据由 Prometheus 保存。未设置
+`PROM_URL` 时仍可查看实时库存。库存曲线断开表示缺少采样，在线时段按一分钟的粒度采样。
+甘特图支持滚轮缩放、拖动平移和点击色条查看起止时间。
 
 ## 快速开始
 
@@ -64,9 +67,9 @@ services:
 ### 2. 本地开发
 
 ```bash
-pnpm install
+bun install --frozen-lockfile
 cp .env.example .env.local      # 然后按需修改
-pnpm dev                        # http://localhost:3000
+bun run dev                    # http://localhost:3000
 ```
 
 ## 环境变量
@@ -76,29 +79,30 @@ pnpm dev                        # http://localhost:3000
 | `MC_MODPACK_REPOSITORY` | 否 | `orangeboyChen/homelab-minecraft-modpack` | 提供整合包元数据和客户端 ZIP 的公开 GitHub 仓库。 |
 | `MC_EXPORTER_URL` | 是 | — | `heathcliff26/minecraft-exporter` 的 `/metrics` 端点完整 URL。 |
 | `MOD_METRICS_URL` | 是 | — | Mod 自身暴露的 `/metrics` 端点完整 URL。在线玩家卡片读取同级的 `/players`，需要安装提供该端点的 Mod 版本。 |
-| `PROM_URL` | 否 | — | Prometheus 实例的 base URL。未设置时历史面板显示「未配置」。 |
+| `PROM_URL` | 否 | — | 提供单品历史和玩家在线时段的 Prometheus 实例地址。 |
 
 ## 技术栈
 
-- Next.js 14（`output: 'standalone'`）
-- NextUI v2 + Tailwind CSS（响应式 + `class` 策略的暗黑模式）
+- 使用 Bun 安装依赖、构建并运行生产服务
+- Next.js 16（`output: 'standalone'`）
+- HeroUI v3 + Tailwind CSS（响应式布局，支持浅色和深色）
 - 仓库内置轻量 i18n（zh / en / ja，零运行时依赖）
-- 自实现的 Prometheus 文本格式解析器 + 原生 SVG 图表（不引入 `recharts`）
-- 严格的 ESLint 风格：单引号、无分号、必须 `const fn = () => {}`，详见 [`.eslintrc.cjs`](./.eslintrc.cjs)
+- 自实现的 Prometheus 文本格式解析器及 Apache ECharts 库存图表
+- ESLint 配置见 [`eslint.config.ts`](./eslint.config.ts)
 
 ## 项目结构
 
 ```
 app/
-  api/metrics/{exporter,mod,range}/route.ts   # 后端代理
+  actions/metrics.ts                         # 指标及历史查询 Server Actions
   i18n/                                       # 文案表 + Provider
   lib/                                        # prom-parser + hooks
   action.tsx                                  # 服务端数据聚合
   main-client-page.tsx                        # 仪表盘组合
 components/
-  charts/                                     # bar-list, line-chart
+  charts/                                     # 指标柱状图和库存图表
   dashboard/                                  # status / info / metrics / storage / history
-  navbar.tsx, theme-switch.tsx, language-switch.tsx
+  navbar.tsx, language-switch.tsx
 ```
 
 ## 发布镜像
