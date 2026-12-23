@@ -86,13 +86,10 @@ const getTaggedVersions = async (repository: string, tag: string, options: Reque
     }
 }
 
-const fetchModpackInfo = async (): Promise<MinecraftInfo> => {
-    const repository = process.env.MC_MODPACK_REPOSITORY?.trim() || DEFAULT_REPOSITORY
-    if (!/^[\w-]+\/[\w.-]+$/.test(repository)) {
-        throw new Error('MC_MODPACK_REPOSITORY must be a GitHub owner/repository')
-    }
+let retryApiAt = 0
 
-    const options = { cache: 'no-store', signal: AbortSignal.timeout(4000) } as const
+const getRelease = async (repository: string, options: RequestInit) => {
+    if (Date.now() < retryApiAt) return null
     const releaseResponse = await fetch(
         `https://api.github.com/repos/${repository}/releases/latest`,
         {
@@ -100,14 +97,61 @@ const fetchModpackInfo = async (): Promise<MinecraftInfo> => {
             headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'mc-monitor' },
         },
     )
+    if (
+        (releaseResponse.status === 403 &&
+            releaseResponse.headers.get('x-ratelimit-remaining') === '0') ||
+        releaseResponse.status === 429
+    ) {
+        const reset = Number(releaseResponse.headers.get('x-ratelimit-reset')) * 1000
+        retryApiAt = Number.isFinite(reset) && reset > Date.now() ? reset : Date.now() + CACHE_MS
+        return null
+    }
     if (!releaseResponse.ok) {
         throw new Error(`GitHub release request returned ${releaseResponse.status}`)
     }
-    const release = (await releaseResponse.json()) as GitHubRelease
+    return (await releaseResponse.json()) as GitHubRelease
+}
+
+// GitHub's public download redirect pins the manifest to a specific release tag.
+const getManifestRelease = async (repository: string, options: RequestInit) => {
+    const base = `https://github.com/${repository}/releases`
+    const response = await fetch(`${base}/latest/download/${RELEASE_MANIFEST}`, {
+        ...options,
+        redirect: 'manual',
+    })
+    const location = response.headers.get('location') ?? ''
+    const prefix = `${base}/download/`
+    const tag = location.slice(prefix.length).split('/')
+    if (
+        !location.startsWith(prefix) ||
+        tag.length !== 2 ||
+        tag[1] !== RELEASE_MANIFEST ||
+        !tag[0]
+    ) {
+        throw new Error('GitHub API rate limited and no latest manifest redirect available')
+    }
+    return {
+        tag_name: decodeURIComponent(tag[0]),
+        published_at: null,
+        assets: [{ name: RELEASE_MANIFEST }],
+    }
+}
+
+const fetchModpackInfo = async (): Promise<MinecraftInfo> => {
+    const repository = process.env.MC_MODPACK_REPOSITORY?.trim() || DEFAULT_REPOSITORY
+    if (!/^[\w-]+\/[\w.-]+$/.test(repository)) {
+        throw new Error('MC_MODPACK_REPOSITORY must be a GitHub owner/repository')
+    }
+
+    const options = { cache: 'no-store', signal: AbortSignal.timeout(4000) } as const
+    const release =
+        (await getRelease(repository, options)) ?? (await getManifestRelease(repository, options))
+    let publishedAt = release.published_at
     if (
         typeof release.tag_name !== 'string' ||
-        typeof release.published_at !== 'string' ||
-        !release.assets?.some((asset) => asset.name === CLIENT_ARCHIVE)
+        (publishedAt !== null &&
+            (typeof publishedAt !== 'string' ||
+                !release.assets?.some((asset) => asset.name === CLIENT_ARCHIVE)))
     ) {
         throw new Error(
             'The GitHub release is missing its tag, publication date, or client archive',
@@ -118,7 +162,7 @@ const fetchModpackInfo = async (): Promise<MinecraftInfo> => {
     const downloadBase = `https://github.com/${repository}/releases/download/${tag}`
     let versions: { minecraftVersion?: unknown; neoforgeVersion?: unknown }
     let packages: MinecraftInfo['mod']['packages']
-    if (release.assets.some((asset) => asset.name === RELEASE_MANIFEST)) {
+    if (release.assets?.some((asset) => asset.name === RELEASE_MANIFEST)) {
         const response = await fetch(`${downloadBase}/${RELEASE_MANIFEST}`, options)
         if (!response.ok) throw new Error(`Modpack manifest request returned ${response.status}`)
 
@@ -131,6 +175,10 @@ const fetchModpackInfo = async (): Promise<MinecraftInfo> => {
         ) {
             throw new Error('The modpack manifest does not match its GitHub release')
         }
+        if (publishedAt === null) {
+            const modified = response.headers.get('last-modified')
+            if (modified) publishedAt = new Date(modified).toISOString()
+        }
         versions = manifest
         packages = {
             client: packagedMods(manifest.client.mods),
@@ -142,6 +190,7 @@ const fetchModpackInfo = async (): Promise<MinecraftInfo> => {
 
     const { minecraftVersion, neoforgeVersion } = versions
     if (
+        typeof publishedAt !== 'string' ||
         typeof minecraftVersion !== 'string' ||
         !minecraftVersion ||
         typeof neoforgeVersion !== 'string' ||
@@ -158,7 +207,7 @@ const fetchModpackInfo = async (): Promise<MinecraftInfo> => {
         },
         mod: {
             version: release.tag_name,
-            updateTime: release.published_at.slice(0, 10),
+            updateTime: publishedAt.slice(0, 10),
             downloadUrl: `${downloadBase}/${CLIENT_ARCHIVE}`,
             repositoryUrl: `https://github.com/${repository}`,
             packages,

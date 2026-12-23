@@ -53,6 +53,10 @@ export type Messages = {
         topOf: (shown: number, total: number) => string
     }
     storage: {
+        total: string
+        overview: string
+        changes: string
+        intervals: string[]
         title: string
         searchPlaceholder: string
         topNTitle: (n: number) => string
@@ -64,7 +68,10 @@ export type Messages = {
         allNetworks: string
         allItems: string
         closeTrend: string
-        change24h: string
+        prevPage: string
+        nextPage: string
+        legendPage: string
+        netChange: string
         trendLabel: (item: string) => string
         totalItems: (n: number) => string
     }
@@ -129,6 +136,10 @@ const zh: Messages = {
         topOf: (shown, total) => `前 ${shown} / 共 ${total}`,
     },
     storage: {
+        total: '库存总量',
+        overview: '总库存趋势',
+        changes: '变化量',
+        intervals: ['每分钟', '每 5 分钟', '每小时'],
         title: '物流网络库存',
         searchPlaceholder: '搜索物品名称或 ID…',
         topNTitle: (n) => `库存 Top ${n}`,
@@ -139,8 +150,11 @@ const zh: Messages = {
         noMatches: '没有找到匹配的物品',
         allNetworks: '全部网络',
         allItems: '物品清单',
-        closeTrend: '关闭趋势',
-        change24h: '24 小时净变化',
+        closeTrend: '返回总览',
+        prevPage: '上一页',
+        nextPage: '下一页',
+        legendPage: '图例页码',
+        netChange: '净变化',
         trendLabel: (item) => `${item} 库存趋势`,
         totalItems: (n) => `共 ${n} 个物品种类`,
     },
@@ -148,7 +162,8 @@ const zh: Messages = {
         title: '玩家在线时段',
         zoomIn: '放大时间轴',
         zoomOut: '缩小时间轴',
-        sampling: '默认显示 15 分钟。拖动平移，滚轮缩放，点色条查看时间。浅蓝区域表示多人同时在线。',
+        sampling:
+            '默认显示 15 分钟。拖动平移，滚轮缩放，点色条查看时间。浅蓝区域表示多人同时在线。',
         empty: '最近七天没有采样到玩家在线',
     },
     history: {
@@ -205,6 +220,10 @@ const en: Messages = {
         topOf: (shown, total) => `top ${shown} of ${total}`,
     },
     storage: {
+        total: 'Total stock',
+        overview: 'Inventory trends',
+        changes: 'Show changes',
+        intervals: ['1 min', '5 min', '1 hour'],
         title: 'Logistics network storage',
         searchPlaceholder: 'Search by item name or ID…',
         topNTitle: (n) => `Top ${n} stored items`,
@@ -215,8 +234,11 @@ const en: Messages = {
         noMatches: 'No matching items',
         allNetworks: 'All networks',
         allItems: 'Item list',
-        closeTrend: 'Close trend',
-        change24h: '24 h net change',
+        closeTrend: 'Back to overview',
+        prevPage: 'Previous',
+        nextPage: 'Next',
+        legendPage: 'Legend page',
+        netChange: 'net change',
         trendLabel: (item) => `${item} stock history`,
         totalItems: (n) => `${n} distinct item${n === 1 ? '' : 's'}`,
     },
@@ -224,7 +246,8 @@ const en: Messages = {
         title: 'Player activity',
         zoomIn: 'Zoom in on timeline',
         zoomOut: 'Zoom out on timeline',
-        sampling: 'Starts at 15 minutes. Drag to pan, scroll to zoom, and select a bar for its time. Blue marks overlapping sessions.',
+        sampling:
+            'Starts at 15 minutes. Drag to pan, scroll to zoom, and select a bar for its time. Blue marks overlapping sessions.',
         empty: 'No player activity was observed in the last seven days.',
     },
     history: {
@@ -281,6 +304,10 @@ const ja: Messages = {
         topOf: (shown, total) => `上位 ${shown} / 全 ${total}`,
     },
     storage: {
+        total: '在庫総数',
+        overview: '在庫全体の推移',
+        changes: '変化量を表示',
+        intervals: ['1 分ごと', '5 分ごと', '1 時間ごと'],
         title: '物流ネットワーク在庫',
         searchPlaceholder: 'アイテム名または ID で検索…',
         topNTitle: (n) => `在庫トップ ${n}`,
@@ -291,8 +318,11 @@ const ja: Messages = {
         noMatches: '該当するアイテムはありません',
         allNetworks: 'すべてのネットワーク',
         allItems: 'アイテム一覧',
-        closeTrend: '推移を閉じる',
-        change24h: '24 時間の増減',
+        closeTrend: '一覧に戻る',
+        prevPage: '前へ',
+        nextPage: '次へ',
+        legendPage: '凡例のページ',
+        netChange: 'の増減',
         trendLabel: (item) => `${item} の在庫推移`,
         totalItems: (n) => `${n} 種類のアイテム`,
     },
@@ -300,7 +330,8 @@ const ja: Messages = {
         title: 'プレイヤーのオンライン時間',
         zoomIn: '時間軸を拡大',
         zoomOut: '時間軸を縮小',
-        sampling: '初期表示は 15 分間です。ドラッグで移動、スクロールで拡大・縮小し、バーを選ぶと時刻を確認できます。青は同時にオンラインだった区間です。',
+        sampling:
+            '初期表示は 15 分間です。ドラッグで移動、スクロールで拡大・縮小し、バーを選ぶと時刻を確認できます。青は同時にオンラインだった区間です。',
         empty: '直近 7 日間にオンラインのプレイヤーは観測されませんでした。',
     },
     history: {

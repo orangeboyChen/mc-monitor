@@ -14,11 +14,13 @@ export const EChart = ({
     height,
     option,
     instanceRef,
+    preserveZoom = false,
 }: {
     label: string
     description?: string
     height: number
     option: EChartsOption
+    preserveZoom?: boolean
     instanceRef?: RefObject<EChartsType | null>
 }) => {
     const element = useRef<HTMLDivElement>(null)
@@ -40,8 +42,23 @@ export const EChart = ({
     }, [chart])
 
     useEffect(() => {
-        chart.current?.setOption(option, { notMerge: true })
-    }, [chart, option])
+        const instance = chart.current
+        if (!instance) return
+        const previous = preserveZoom
+            ? (instance.getOption() as EChartsOption | undefined)?.dataZoom
+            : undefined
+        const window = Array.isArray(previous) ? previous[0] : previous
+        if (window?.start != null && window.end != null && Array.isArray(option.dataZoom)) {
+            const dataZoom = option.dataZoom.map((zoom) => ({
+                ...zoom,
+                start: window.start,
+                end: window.end,
+            }))
+            instance.setOption({ ...option, dataZoom }, { notMerge: true })
+        } else {
+            instance.setOption(option, { notMerge: true })
+        }
+    }, [chart, option, preserveZoom])
 
     return (
         <div

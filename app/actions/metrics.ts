@@ -61,8 +61,7 @@ type Point = [time: number, amount: number | null]
 
 export type InventoryHistory =
     | {
-          points: Point[]
-          change24h: number | null
+          lines: { id: string; points: Point[] }[]
       }
     | MetricsError
 
@@ -87,9 +86,9 @@ interface RangePreset {
 const DAY = 86_400
 const WEEK = 7 * DAY
 const INVENTORY_RANGES: Record<InventoryRange, RangePreset> = {
-    '1h': { seconds: 3600, step: 30 },
+    '1h': { seconds: 3600, step: 60 },
     '24h': { seconds: DAY, step: 300 },
-    '7d': { seconds: WEEK, step: 1800 },
+    '7d': { seconds: WEEK, step: 3600 },
 }
 
 interface PromRangeResponse {
@@ -141,13 +140,18 @@ const itemIdPattern = /^[a-z0-9_.-]+:[a-z0-9_./-]+$/
 const networkPattern = /^[a-zA-Z0-9_-]{1,128}$/
 
 export const fetchInventoryHistory = async (
-    itemId: string,
+    ids: string[],
     network: string,
     range: InventoryRange,
+    batchEnd?: number,
 ): Promise<InventoryHistory> => {
-    if (typeof itemId !== 'string' || itemId.length > 256 || !itemIdPattern.test(itemId)) {
-        return { error: 'Invalid item' }
-    }
+    if (
+        !Array.isArray(ids) ||
+        !ids.length ||
+        ids.length > 40 ||
+        ids.some((id) => typeof id !== 'string' || id.length > 256 || !itemIdPattern.test(id))
+    )
+        return { error: 'Invalid items' }
     if (typeof network !== 'string' || (network !== '' && !networkPattern.test(network))) {
         return { error: 'Invalid network' }
     }
@@ -156,35 +160,38 @@ export const fetchInventoryHistory = async (
     }
 
     const preset = INVENTORY_RANGES[range]
-    const end = Math.floor(Date.now() / 1000)
+    const now = Math.floor(Date.now() / 1000)
+    const end = batchEnd ?? now
+    if (!Number.isSafeInteger(end) || end > now + 60 || end < now - 600)
+        return { error: 'Invalid history timestamp' }
     const networkMatcher = network ? `,network=${JSON.stringify(network)}` : ''
     // The Mod is scraped every 30s. A missing item sample should expire sooner
     // than the five-minute lookback used by a plain instant vector selector.
-    const query = `sum(last_over_time(${STORAGE_METRIC}{item_id=${JSON.stringify(itemId)}${networkMatcher}}[45s]))`
-    const history = queryRange(query, preset, end)
-    const [result, baseline] = await Promise.all([
-        history,
-        range === '24h' ? history : queryRange(query, { seconds: DAY, step: DAY }, end),
-    ])
-    if ('error' in result) return result
-
-    const samples = new Map(result.series[0]?.values.map(([t, v]) => [t, Number(v)]))
-    const points: Point[] = []
-    for (let t = result.start; t <= end; t += preset.step) {
-        const value = samples.get(t)
-        points.push([t * 1000, value !== undefined && Number.isFinite(value) ? value : null])
-    }
-
-    const endpoints = new Map(
-        'series' in baseline ? baseline.series[0]?.values.map(([t, v]) => [t, Number(v)]) : [],
+    const pattern = ids.map((id) => id.replaceAll('.', '\\.')).join('|')
+    const query = `sum by (item_id) (last_over_time(${STORAGE_METRIC}{item_id=~${JSON.stringify(pattern)}${networkMatcher}}[45s]))`
+    // Include one earlier sample so the first visible bucket has a baseline.
+    const result = await queryRange(
+        query,
+        { ...preset, seconds: preset.seconds + preset.step },
+        end,
     )
-    const first = endpoints.get(end - DAY)
-    const last = endpoints.get(end)
-    const change24h =
-        first !== undefined && last !== undefined && Number.isFinite(first) && Number.isFinite(last)
-            ? last - first
-            : null
-    return { points, change24h }
+    if ('error' in result) return result
+    const samples = new Map(ids.map((id) => [id, new Map<number, number>()]))
+    for (const { metric, values } of result.series) {
+        const row = samples.get(metric.item_id)
+        if (!row) continue
+        for (const [time, raw] of values) {
+            const value = Number(raw)
+            if (Number.isFinite(value)) row.set(time, (row.get(time) ?? 0) + value)
+        }
+    }
+    const lines = Array.from(samples, ([id, row]) => {
+        const points: Point[] = []
+        for (let time = result.start; time <= end; time += preset.step)
+            points.push([time * 1000, row.get(time) ?? null])
+        return { id, points }
+    })
+    return { lines }
 }
 
 const PLAYER_BUCKET_SECONDS = 60

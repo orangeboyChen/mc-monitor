@@ -21,99 +21,196 @@ const InventoryTrendChart = dynamic(
     { ssr: false },
 )
 
+const LEGEND_PAGE_SIZE = 20
 const TOP_N = 10
 const RANGES = ['1h', '24h', '7d'] as const
 type SortOrder = 'high' | 'low' | 'name'
 
 const InventoryTrend = ({
+    items,
     item,
-    amount,
     network,
     hasProm,
     onClose,
+    refresh,
 }: {
-    item: InventoryItem
-    amount: number | undefined
+    items: InventoryItem[]
+    item: InventoryItem | null
     network: string
     hasProm: boolean
     onClose: () => void
+    refresh: number
 }) => {
     const { t, locale } = useI18n()
     const [range, setRange] = useState<InventoryRange>('24h')
-    const [response, setResponse] = useState<{ key: string; result: InventoryHistory }>()
-    const key = JSON.stringify([item.id, network, range])
+    const [changes, setChanges] = useState(false)
+    const [enabled, setEnabled] = useState<Set<string>>()
     const section = useRef<HTMLElement>(null)
-    const number = new Intl.NumberFormat(locale)
-    const signedNumber = new Intl.NumberFormat(locale, { signDisplay: 'exceptZero' })
+    const [response, setResponse] = useState<{ key: string; result: InventoryHistory }>()
+    const ranked = useMemo(() => {
+        const names = new Set<string>()
+        const duplicates = new Set<string>()
+        for (const entry of items) {
+            if (names.has(entry.name)) duplicates.add(entry.name)
+            names.add(entry.name)
+        }
+        return [...items]
+            .sort((a, b) => b.amount - a.amount || a.id.localeCompare(b.id))
+            .map((entry, index) => ({
+                ...entry,
+                label: duplicates.has(entry.name) ? entry.id : entry.name,
+                color: `hsl(${Math.round(index * 137.508) % 360}, 68%, ${index % 2 ? 53 : 42}%)`,
+                active: enabled?.has(entry.id) ?? index < 20,
+            }))
+    }, [items, enabled])
+    const [page, setPage] = useState(1)
+    const pages = Math.max(1, Math.ceil(ranked.length / LEGEND_PAGE_SIZE))
+    const currentPage = Math.min(page, pages)
+    const offset = (currentPage - 1) * LEGEND_PAGE_SIZE
+    const currentAmount = item && items.find((entry) => entry.id === item.id)?.amount
+    const visible = item
+        ? [{ id: item.id, label: item.name, color: 'hsl(210, 72%, 50%)' }]
+        : ranked.filter((entry) => entry.active)
+    const idsKey = JSON.stringify(visible.map((entry) => entry.id).sort())
+    const key = JSON.stringify([idsKey, network, range])
     const result = response?.key === key ? response.result : null
     const history = result && !('error' in result) ? result : null
-    const hasPoints = history?.points.some(([, value]) => value !== null)
-    const rangeLabels = {
-        '1h': t.history.range1h,
-        '24h': t.history.range24h,
-        '7d': t.history.range7d,
-    }
-
+    const number = new Intl.NumberFormat(locale)
+    const signed = new Intl.NumberFormat(locale, { signDisplay: 'exceptZero' })
+    const labels = [t.history.range1h, t.history.range24h, t.history.range7d]
     useEffect(() => {
-        section.current?.focus()
-    }, [item.id])
-
+        if (item) section.current?.focus()
+    }, [item])
     useEffect(() => {
-        if (!hasProm) return
+        if (!hasProm || idsKey === '[]') return
         let cancelled = false
-        void fetchInventoryHistory(item.id, network, range).then(
-            (result) => {
-                if (!cancelled) setResponse({ key, result })
-            },
-            () => {
+        const load = async () => {
+            const ids = JSON.parse(idsKey) as string[]
+            const lines: Extract<InventoryHistory, { lines: unknown }>['lines'] = []
+
+            let batchEnd: number | undefined
+            for (let i = 0; i < ids.length; i += 40) {
+                const batch = await fetchInventoryHistory(
+                    ids.slice(i, i + 40),
+                    network,
+                    range,
+                    batchEnd,
+                )
+                if (cancelled) return
+                if ('error' in batch) {
+                    setResponse({ key, result: batch })
+                    return
+                }
+                batchEnd = batch.lines[0].points.at(-1)![0] / 1000
+                lines.push(...batch.lines)
+            }
+            setResponse({ key, result: { lines } })
+        }
+        const run = () =>
+            void load().catch(() => {
                 if (!cancelled) setResponse({ key, result: { error: 'Request failed' } })
-            },
-        )
+            })
+        run()
+        const timer = setInterval(run, 60000)
         return () => {
             cancelled = true
+            clearInterval(timer)
         }
-    }, [hasProm, item.id, key, network, range])
-
+    }, [key, idsKey, network, range, hasProm, refresh])
+    // Live quantity updates should not reset the chart zoom.
+    const legendKey = JSON.stringify(visible.map(({ id, label, color }) => ({ id, label, color })))
+    const lines = useMemo(() => {
+        const samples = new Map(history?.lines.map((line) => [line.id, line.points]))
+        const legend = JSON.parse(legendKey) as { id: string; label: string; color: string }[]
+        return legend.flatMap((entry) => {
+            const points = samples.get(entry.id)
+            if (!points) return []
+            return [
+                {
+                    name: entry.label,
+                    color: entry.color,
+                    points: points.slice(1).map(([time, value], i): [number, number | null] => {
+                        const previous = points[i][1]
+                        return [
+                            time,
+                            !changes
+                                ? value
+                                : value == null || previous == null
+                                  ? null
+                                  : value - previous,
+                        ]
+                    }),
+                },
+            ]
+        })
+    }, [history, legendKey, changes])
+    // Point zero is the extra baseline for the first delta, outside the selected range.
+    const stock = history?.lines[0]?.points
+    const start = stock?.[1]?.[1]
+    const end = stock?.at(-1)?.[1]
+    const title = item ? t.storage.trendLabel(item.name) : t.storage.overview
     return (
         <section
             ref={section}
             tabIndex={-1}
             aria-labelledby='inventory-trend-title'
-            className='rounded-medium border border-default-300 p-3 sm:p-5'
+            className='min-w-0 rounded-medium border border-default-300 p-3 sm:p-5'
         >
-            <div className='flex flex-wrap items-start justify-between gap-3'>
-                <div className='min-w-0'>
+            <div className='flex flex-wrap items-center justify-between gap-3'>
+                <div>
                     <h3 id='inventory-trend-title' className='font-semibold break-all'>
-                        {item.name}
+                        {title}
                     </h3>
-                    <p className='text-xs text-default-500 break-all'>{item.id}</p>
+                    {item && <p className='text-xs text-default-500 break-all'>{item.id}</p>}
                 </div>
-                <Button size='sm' variant='ghost' onPress={onClose}>
-                    {t.storage.closeTrend}
-                </Button>
+                {item && (
+                    <Button size='sm' variant='ghost' onPress={onClose}>
+                        {t.storage.closeTrend}
+                    </Button>
+                )}
             </div>
-            <div className='mt-4 flex flex-wrap items-end justify-between gap-4'>
-                <dl className='flex gap-6'>
+            {item && (
+                <dl className='mt-3 flex gap-6'>
                     <div>
                         <dt className='text-xs text-default-500'>{t.storage.amount}</dt>
                         <dd className='text-xl font-semibold tabular-nums'>
-                            {amount === undefined ? '—' : number.format(amount)}
+                            {currentAmount != null ? number.format(currentAmount) : '—'}
                         </dd>
                     </div>
                     {hasProm && (
                         <div>
-                            <dt className='text-xs text-default-500'>{t.storage.change24h}</dt>
+                            <dt className='text-xs text-default-500'>
+                                {labels[RANGES.indexOf(range)]} {t.storage.netChange}
+                            </dt>
                             <dd className='text-xl font-semibold tabular-nums'>
-                                {history?.change24h == null
-                                    ? '—'
-                                    : signedNumber.format(history.change24h)}
+                                {start == null || end == null ? '—' : signed.format(end - start)}
                             </dd>
                         </div>
                     )}
                 </dl>
-                {hasProm && (
-                    <div className='flex flex-wrap gap-1'>
-                        {RANGES.map((option) => (
+            )}
+            {hasProm && (
+                <div className='my-3 flex flex-wrap items-center justify-between gap-3'>
+                    <label
+                        title={t.storage.intervals[RANGES.indexOf(range)]}
+                        className='flex cursor-pointer items-center gap-2 text-sm'
+                    >
+                        <input
+                            type='checkbox'
+                            role='switch'
+                            className='peer sr-only'
+                            checked={changes}
+                            onChange={(event) => setChanges(event.target.checked)}
+                        />
+                        <span className='relative h-5 w-9 rounded-full bg-default-300 peer-checked:bg-blue-600 peer-focus-visible:ring-2'>
+                            <span
+                                className={`absolute top-0.5 left-0.5 size-4 rounded-full bg-white shadow transition-transform ${changes ? 'translate-x-4' : ''}`}
+                            />
+                        </span>
+                        {t.storage.changes}
+                    </label>
+                    <div className='flex gap-1'>
+                        {RANGES.map((option, i) => (
                             <Button
                                 key={option}
                                 size='sm'
@@ -121,29 +218,94 @@ const InventoryTrend = ({
                                 aria-pressed={range === option}
                                 onPress={() => setRange(option)}
                             >
-                                {rangeLabels[option]}
+                                {labels[i]}
                             </Button>
                         ))}
                     </div>
-                )}
-            </div>
-
-            {!hasProm || !hasPoints || !history ? (
-                <p aria-live='polite' className='py-6 text-sm text-default-500'>
+                </div>
+            )}
+            {!hasProm || !lines.some((line) => line.points.some(([, value]) => value != null)) ? (
+                <p role='status' className='grid h-64 place-items-center text-sm text-default-500'>
                     {!hasProm
                         ? t.history.notConfigured
-                        : !result
-                          ? t.metrics.loading
-                          : 'error' in result
-                            ? t.history.loadFailed
-                            : t.history.noSeries}
+                        : !visible.length
+                          ? t.history.noSeries
+                          : !result
+                            ? t.metrics.loading
+                            : 'error' in result
+                              ? t.history.loadFailed
+                              : t.history.noSeries}
                 </p>
             ) : (
-                <div className='mt-3 min-w-0'>
-                    <InventoryTrendChart
-                        points={history.points}
-                        label={t.storage.trendLabel(item.name)}
-                    />
+                <InventoryTrendChart lines={lines} label={title} changes={changes} />
+            )}
+            {!item && hasProm && (
+                <div className='mt-4'>
+                    <div className='flex flex-wrap justify-center gap-x-4 gap-y-2'>
+                        {ranked.slice(offset, offset + LEGEND_PAGE_SIZE).map((entry) => (
+                            <button
+                                type='button'
+                                key={entry.id}
+                                title={entry.id}
+                                aria-pressed={entry.active}
+                                className='flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-xs transition-colors hover:bg-default-200 hover:underline focus-visible:ring-2 aria-[pressed=false]:text-gray-400'
+                                onClick={(event) => {
+                                    if (event.shiftKey) {
+                                        setEnabled(
+                                            entry.active && visible.length === 1
+                                                ? undefined
+                                                : new Set([entry.id]),
+                                        )
+                                        return
+                                    }
+                                    const next = new Set(visible.map((row) => row.id))
+                                    if (entry.active) next.delete(entry.id)
+                                    else next.add(entry.id)
+                                    setEnabled(next)
+                                }}
+                            >
+                                <span
+                                    className='size-2.5 shrink-0 rounded-full'
+                                    style={{ backgroundColor: entry.active ? entry.color : '#aaa' }}
+                                />
+                                <span className='break-all'>{entry.label}</span>
+                            </button>
+                        ))}
+                    </div>
+                    {pages > 1 && (
+                        <div className='mt-3 flex items-center justify-center gap-1 text-[11px] tabular-nums'>
+                            <Button
+                                size='sm'
+                                className='h-6 min-h-6 min-w-0 px-1.5 text-xs'
+                                variant='ghost'
+                                isDisabled={currentPage === 1}
+                                onPress={() => setPage(currentPage - 1)}
+                            >
+                                {t.storage.prevPage}
+                            </Button>
+                            <select
+                                aria-label={t.storage.legendPage}
+                                className='h-6 cursor-pointer rounded-md border border-default-300 bg-content1 px-1'
+                                value={currentPage}
+                                onChange={(event) => setPage(Number(event.target.value))}
+                            >
+                                {Array.from({ length: pages }, (_, i) => (
+                                    <option key={i} value={i + 1}>
+                                        {i + 1} / {pages}
+                                    </option>
+                                ))}
+                            </select>
+                            <Button
+                                size='sm'
+                                className='h-6 min-h-6 min-w-0 px-1.5 text-xs'
+                                variant='ghost'
+                                isDisabled={currentPage === pages}
+                                onPress={() => setPage(currentPage + 1)}
+                            >
+                                {t.storage.nextPage}
+                            </Button>
+                        </div>
+                    )}
                 </div>
             )}
         </section>
@@ -159,6 +321,7 @@ export const StoragePanel = ({
 }) => {
     const { t, locale } = useI18n()
     const { families, error, loading, fetchedAt, reload } = metrics
+    const [refresh, setRefresh] = useState(0)
     const [search, setSearch] = useState('')
     const [network, setNetwork] = useState('')
     const [sort, setSort] = useState<SortOrder>('high')
@@ -209,12 +372,21 @@ export const StoragePanel = ({
                     </h2>
                     {fetchedAt !== null && (
                         <p className='mt-1 text-xs text-default-500'>
-                            {t.storage.totalItems(items.length)} ·{' '}
+                            {t.storage.totalItems(items.length)} · {t.storage.total}{' '}
+                            {number.format(items.reduce((sum, item) => sum + item.amount, 0))} ·{' '}
                             {t.common.lastUpdated(new Date(fetchedAt).toLocaleTimeString(locale))}
                         </p>
                     )}
                 </div>
-                <Button size='sm' variant='secondary' onPress={reload} isDisabled={loading}>
+                <Button
+                    size='sm'
+                    variant='secondary'
+                    onPress={() => {
+                        reload()
+                        setRefresh((n) => n + 1)
+                    }}
+                    isDisabled={loading}
+                >
                     {loading ? t.metrics.loading : t.common.refresh}
                 </Button>
             </Card.Header>
@@ -230,7 +402,10 @@ export const StoragePanel = ({
                     <select
                         aria-label={t.storage.network}
                         value={network}
-                        onChange={(event) => setNetwork(event.target.value)}
+                        onChange={(event) => {
+                            setNetwork(event.target.value)
+                            setSelected(null)
+                        }}
                         className='min-w-0 rounded-medium border border-default-300 bg-content1 px-3 py-2 text-sm text-foreground'
                     >
                         <option value=''>{t.storage.allNetworks}</option>
@@ -348,10 +523,12 @@ export const StoragePanel = ({
                         </div>
                     </div>
                 )}
-                {selected && (
+                {(hasProm || selected) && (
                     <InventoryTrend
                         item={selected}
-                        amount={items.find((item) => item.id === selected.id)?.amount}
+                        key={network}
+                        items={items}
+                        refresh={refresh}
                         network={network}
                         hasProm={hasProm}
                         onClose={closeTrend}
