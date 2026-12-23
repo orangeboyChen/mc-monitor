@@ -6,7 +6,8 @@ import { fetchExporterMetrics, fetchModMetrics } from '@/app/actions/metrics'
 import { STORAGE_METRIC } from '@/app/lib/inventory'
 import { useMetrics } from '@/app/lib/use-metrics'
 import { useI18n } from '@/app/state/hooks'
-import { ServerOverview } from '@/components/dashboard/server-overview'
+import { ServerStatusCard } from '@/components/dashboard/server-status-card'
+import { InfoCard } from '@/components/dashboard/info-card'
 import { MetricsPanel } from '@/components/dashboard/metrics-panel'
 import { StoragePanel } from '@/components/dashboard/storage-panel'
 import { PlayerActivityPanel } from '@/components/dashboard/player-activity-panel'
@@ -54,7 +55,10 @@ const MainClientPage = ({ initMinecraftInfo, flags }: Props) => {
 
     return (
         <div className='flex flex-col gap-4 pb-10'>
-            <ServerOverview data={data} showOnlinePlayers={flags.hasMod} />
+            <div className={`grid grid-cols-1 gap-4 ${flags.hasMod ? 'md:grid-cols-2' : ''}`}>
+                {flags.hasMod && <ServerStatusCard data={data} />}
+                <InfoCard info={data.info} />
+            </div>
 
             {flags.hasMod && <StoragePanel metrics={modMetrics} hasProm={flags.hasProm} />}
 

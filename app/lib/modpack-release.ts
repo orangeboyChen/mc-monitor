@@ -8,6 +8,7 @@ export interface MinecraftInfo {
         version: string
         updateTime: string
         downloadUrl: string
+        repositoryUrl: string
         packages?: Record<'client' | 'server', PackagedMod[]>
     }
 }
@@ -159,6 +160,7 @@ const fetchModpackInfo = async (): Promise<MinecraftInfo> => {
             version: release.tag_name,
             updateTime: release.published_at.slice(0, 10),
             downloadUrl: `${downloadBase}/${CLIENT_ARCHIVE}`,
+            repositoryUrl: `https://github.com/${repository}`,
             packages,
         },
     }

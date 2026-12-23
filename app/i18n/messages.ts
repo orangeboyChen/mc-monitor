@@ -22,6 +22,7 @@ export type Messages = {
         languageAuto: string
     }
     server: {
+        sectionTitle: string
         unavailable: string
         online: string
         nobodyOnline: string
@@ -29,9 +30,14 @@ export type Messages = {
     }
     info: {
         sectionTitle: string
+        version: string
         releaseUnavailable: string
+        forge: string
         forgeDownload: string
+        mod: string
         modDownload: string
+        modUpdatedAt: (date: string) => string
+        modpackRepository: string
     }
     metrics: {
         exporterTitle: string
@@ -92,16 +98,22 @@ const zh: Messages = {
         languageAuto: '自动',
     },
     server: {
+        sectionTitle: '服务器状态',
         unavailable: '在线状态暂不可用',
         online: '在线玩家',
         nobodyOnline: '当前没有人在线',
         playersOnline: (n) => `共 ${n} 人在线`,
     },
     info: {
-        sectionTitle: '下载与版本',
+        sectionTitle: '版本信息',
+        version: 'Minecraft 版本',
         releaseUnavailable: '整合包发布信息暂不可用',
+        forge: 'NeoForge',
         forgeDownload: '下载 NeoForge',
+        mod: 'Mod 整合包',
         modDownload: '下载整合包',
+        modUpdatedAt: (date) => `更新于 ${date}`,
+        modpackRepository: '在 GitHub 查看整合包仓库',
     },
     metrics: {
         exporterTitle: '服务器指标 (mc-exporter)',
@@ -162,16 +174,22 @@ const en: Messages = {
         languageAuto: 'Auto',
     },
     server: {
+        sectionTitle: 'Server status',
         unavailable: 'Player status unavailable',
         online: 'Players online',
         nobodyOnline: 'Nobody is online right now',
         playersOnline: (n) => `${n} player${n === 1 ? '' : 's'} online`,
     },
     info: {
-        sectionTitle: 'Downloads',
+        sectionTitle: 'Build info',
+        version: 'Minecraft version',
         releaseUnavailable: 'Modpack release information is unavailable',
+        forge: 'NeoForge',
         forgeDownload: 'Download NeoForge',
+        mod: 'Modpack',
         modDownload: 'Download modpack',
+        modUpdatedAt: (date) => `Updated on ${date}`,
+        modpackRepository: 'View the modpack repository on GitHub',
     },
     metrics: {
         exporterTitle: 'Server metrics (mc-exporter)',
@@ -232,16 +250,22 @@ const ja: Messages = {
         languageAuto: '自動',
     },
     server: {
+        sectionTitle: 'サーバー状態',
         unavailable: 'プレイヤーの状態を取得できません',
         online: 'オンラインのプレイヤー',
         nobodyOnline: '現在オンラインのプレイヤーはいません',
         playersOnline: (n) => `${n} 人がオンライン`,
     },
     info: {
-        sectionTitle: 'ダウンロード',
+        sectionTitle: 'バージョン情報',
+        version: 'Minecraft バージョン',
         releaseUnavailable: 'Modpack のリリース情報を取得できません',
+        forge: 'NeoForge',
         forgeDownload: 'NeoForge をダウンロード',
+        mod: 'Mod パック',
         modDownload: 'Mod パックをダウンロード',
+        modUpdatedAt: (date) => `更新日: ${date}`,
+        modpackRepository: 'GitHub で Mod パックのリポジトリを表示',
     },
     metrics: {
         exporterTitle: 'サーバーメトリクス (mc-exporter)',
