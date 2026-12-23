@@ -40,8 +40,8 @@ The overview shows when players were online. On a phone, drag to move and use th
 ## Quick start
 
 The monitor reads `modpack-manifest.json` from the latest GitHub release for
-Minecraft and NeoForge versions and the client and server mod lists. The
-download links point to that release's client ZIP and the matching NeoForge
+Minecraft and NeoForge versions. The download links point to that release's
+client ZIP and the matching NeoForge
 installer. For older releases, the tagged `packspec.json` supplies version
 information.
 

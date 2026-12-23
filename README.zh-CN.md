@@ -35,7 +35,7 @@ mc-monitor 在内存中缓存最新指标，历史数据由 Prometheus 保存。
 ## 快速开始
 
 监控服务从最新 Release 的 `modpack-manifest.json` 读取 Minecraft 和 NeoForge
-版本，以及客户端和服务端的 Mod 清单。安装链接指向同一 Release 的客户端 ZIP
+版本。安装链接指向同一 Release 的客户端 ZIP
 和对应版本的 NeoForge 安装器。较旧的 Release 仍可从对应标签的 `packspec.json`
 读取版本。
 
